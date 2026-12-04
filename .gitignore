@@ -1,0 +1,11 @@
+﻿# Python & uv
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# Secrets & local user resumes
+.env
+uploads/*
+!uploads/.gitkeep
+outputs/
