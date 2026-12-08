@@ -2,7 +2,7 @@ import uuid
 from pathlib import Path
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel
 
 from ai_interview_coach.engine import InterviewEngine, build_markdown_report
@@ -15,6 +15,7 @@ from ai_interview_coach.schemas import (
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 UPLOAD_DIR = PROJECT_ROOT / "uploads"
+STATIC_DIR = PROJECT_ROOT / "static"
 
 
 class AnswerRequest(BaseModel):
@@ -31,6 +32,13 @@ def create_app(engine: InterviewEngine | None = None) -> FastAPI:
     app = FastAPI(title="AI Interview Coach API", version="0.1.0")
     interview_engine = engine or InterviewEngine()
     sessions: dict[str, InterviewSessionState] = {}
+
+    @app.get("/", include_in_schema=False)
+    def serve_frontend() -> FileResponse:
+        index_path = STATIC_DIR / "index.html"
+        if not index_path.exists():
+            raise HTTPException(status_code=404, detail="Frontend not found.")
+        return FileResponse(index_path)
 
     @app.get("/api/health")
     def health_check() -> dict[str, str]:

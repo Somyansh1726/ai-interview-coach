@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Interview Coach — Local Agentic Mock Interviewer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans antialiased">
+
+  <!-- Top Navbar -->
+  <header class="border-b border-slate-800/80 bg-slate-900/70 backdrop-blur sticky top-0 z-10">
+    <div class="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center font-bold text-white shadow-lg shadow-indigo-500/20">
+          AI
+        </div>
+        <span class="font-semibold tracking-tight text-lg">Interview Coach</span>
+        <span class="text-xs px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700">
+          Local · Ollama
+        </span>
+      </div>
+      <button id="resetBtn" onclick="resetApp()" class="hidden text-sm text-slate-400 hover:text-white transition">
+        + New Session
+      </button>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-6 py-10">
+    <!-- Error Banner -->
+    <div id="errorBox" class="hidden mb-6 p-4 rounded-xl bg-rose-950/70 border border-rose-500/40 text-rose-200 text-sm flex items-center justify-between">
+      <span id="errorText"></span>
+      <button onclick="hideError()" class="text-rose-300 hover:text-white font-semibold ml-4">Dismiss</button>
+    </div>
+
+    <!-- ==================== VIEW 1: SETUP ==================== -->
+    <section id="setupView" class="max-w-2xl mx-auto">
+      <div class="text-center mb-8">
+        <h1 class="text-3xl font-bold tracking-tight">Practice like it’s the real loop.</h1>
+        <p class="text-slate-400 mt-2 text-sm">
+          Upload your resume, target a job description, and get drilled with adaptive follow-up questions.
+        </p>
+      </div>
+
+      <form id="setupForm" class="bg-slate-900 border border-slate-800 rounded-2xl p-8 shadow-xl space-y-6">
+        <!-- Resume Dropzone -->
+        <div>
+          <label class="block text-sm font-medium text-slate-300 mb-2">Resume (.pdf, .md, .txt)</label>
+          <label id="dropZone" class="flex flex-col items-center justify-center border-2 border-dashed border-slate-700 hover:border-indigo-500 rounded-xl p-6 cursor-pointer transition bg-slate-950/50">
+            <span class="text-sm font-medium text-slate-200" id="fileLabel">Click to upload or drag &amp; drop your resume</span>
+            <span class="text-xs text-slate-500 mt-1">Parsed locally and deleted immediately after extraction</span>
+            <input id="resumeInput" type="file" accept=".pdf,.md,.txt" class="hidden" required />
+          </label>
+        </div>
+
+        <!-- Target Role & Question Count -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="sm:col-span-2">
+            <label for="targetRole" class="block text-sm font-medium text-slate-300 mb-2">Target Role</label>
+            <input
+              id="targetRole"
+              type="text"
+              value="Software / AI Engineer"
+              class="w-full rounded-xl bg-slate-950 border border-slate-800 px-4 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-indigo-500"
+              required
+            />
+          </div>
+          <div>
+            <label for="maxQuestions" class="block text-sm font-medium text-slate-300 mb-2">Questions</label>
+            <select
+              id="maxQuestions"
+              class="w-full rounded-xl bg-slate-950 border border-slate-800 px-4 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-indigo-500"
+            >
+              <option value="3">3 (Quick)</option>
+              <option value="6" selected>6 (Standard)</option>
+              <option value="8">8 (Deep Dive)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Round Type Pills -->
+        <div>
+          <label class="block text-sm font-medium text-slate-300 mb-2">Interview Round</label>
+          <div class="grid grid-cols-3 gap-3" id="roundPills">
+            <button type="button" data-round="technical" class="round-pill py-2.5 px-4 rounded-xl text-sm font-medium border border-indigo-500 bg-indigo-600/20 text-indigo-200 transition">
+              Technical
+            </button>
+            <button type="button" data-round="behavioral" class="round-pill py-2.5 px-4 rounded-xl text-sm font-medium border border-slate-800 bg-slate-950 text-slate-400 hover:text-slate-200 transition">
+              Behavioral
+            </button>
+            <button type="button" data-round="recruiter" class="round-pill py-2.5 px-4 rounded-xl text-sm font-medium border border-slate-800 bg-slate-950 text-slate-400 hover:text-slate-200 transition">
+              Recruiter
+            </button>
+          </div>
+        </div>
+
+        <!-- Job Description -->
+        <div>
+          <label for="jobDescription" class="block text-sm font-medium text-slate-300 mb-2">
+            Job Description <span class="text-slate-500 font-normal">(optional — targets skill gaps)</span>
+          </label>
+          <textarea
+            id="jobDescription"
+            rows="4"
+            placeholder="Paste the job description or key required skills (e.g., Python, FastAPI, Docker, SQL, RAG)..."
+            class="w-full rounded-xl bg-slate-950 border border-slate-800 p-4 text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-indigo-500"
+          ></textarea>
+        </div>
+
+        <button
+          id="startBtn"
+          type="submit"
+          class="w-full py-3 px-6 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed font-semibold text-white transition shadow-lg shadow-indigo-600/20"
+        >
+          Start Interview
+        </button>
+      </form>
+    </section>
+
+    <!-- ==================== VIEW 2: INTERVIEW ROOM ==================== -->
+    <section id="interviewView" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-8">
+      <!-- Left Sidebar: Context & Skill Gap -->
+      <aside class="lg:col-span-4 space-y-6">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5">
+          <div>
+            <span id="sidebarRound" class="text-xs uppercase tracking-wider font-semibold text-indigo-400">Technical Round</span>
+            <h2 id="sidebarRole" class="text-lg font-bold mt-1">Software / AI Engineer</h2>
+          </div>
+
+          <!-- Progress Bar -->
+          <div>
+            <div class="flex justify-between text-xs text-slate-400 mb-2">
+              <span>Progress</span>
+              <span id="progressLabel">Question 1 of 6</span>
+            </div>
+            <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+              <div id="progressBar" class="h-full bg-indigo-500 transition-all duration-300" style="width: 16%"></div>
+            </div>
+          </div>
+
+          <!-- Matched Skills -->
+          <div>
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Matched Resume Skills</h3>
+            <div id="matchedSkills" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <!-- Missing / Gap Skills -->
+          <div>
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Targeted JD Gaps</h3>
+            <div id="missingSkills" class="flex flex-wrap gap-1.5"></div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Main Stage: Question & Answer -->
+      <div class="lg:col-span-8 space-y-6">
+        <!-- Last Turn Quick Coach Feedback -->
+        <div id="lastFeedbackCard" class="hidden bg-slate-900/90 border border-slate-800 rounded-2xl p-5">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-emerald-400">Previous Answer Scored</span>
+            <span id="lastScoreBadge" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+              4.0 / 5.0
+            </span>
+          </div>
+          <p id="lastFeedbackTip" class="text-sm text-slate-300"></p>
+        </div>
+
+        <!-- Active Question Card -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-8 shadow-xl space-y-6">
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="topicBadge" class="text-xs font-medium px-3 py-1 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
+              Topic: python
+            </span>
+            <span id="followupBadge" class="hidden text-xs font-medium px-3 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
+              Follow-Up Deep Dive
+            </span>
+          </div>
+
+          <p id="questionText" class="text-xl font-medium leading-relaxed text-slate-100">
+            Loading your first question...
+          </p>
+
+          <form id="answerForm" class="space-y-4">
+            <textarea
+              id="answerInput"
+              rows="6"
+              placeholder="Write a clear, concrete answer (mention architecture, trade-offs, and measurable impact)..."
+              class="w-full rounded-xl bg-slate-950 border border-slate-800 p-4 text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-indigo-500"
+              required
+            ></textarea>
+
+            <div class="flex items-center justify-between">
+              <span class="text-xs text-slate-500">Tip: Be specific — vague answers trigger follow-up grilling.</span>
+              <button
+                id="submitAnswerBtn"
+                type="submit"
+                class="py-2.5 px-6 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed font-semibold text-sm text-white transition"
+              >
+                Submit Answer
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: SCORECARD ==================== -->
+    <section id="scorecardView" class="hidden space-y-8">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+        <div>
+          <span class="text-xs uppercase tracking-wider font-semibold text-indigo-400">Interview Complete</span>
+          <h2 id="scorecardTitle" class="text-2xl font-bold mt-1">Final Performance Scorecard</h2>
+          <p id="scorecardMeta" class="text-sm text-slate-400 mt-1"></p>
+        </div>
+
+        <div class="flex items-center gap-4">
+          <div class="text-right">
+            <div class="text-xs text-slate-400">Overall Average</div>
+            <div id="overallScoreText" class="text-3xl font-extrabold text-indigo-400">0.0 / 5.0</div>
+          </div>
+          <a
+            id="downloadReportBtn"
+            href="#"
+            download="interview-scorecard.md"
+            class="py-2.5 px-5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sm font-medium text-white transition"
+          >
+            Download .md
+          </a>
+        </div>
+      </div>
+
+      <div id="turnsBreakdown" class="space-y-6"></div>
+    </section>
+  </main>
+
+  <script>
+    let currentState = null;
+    let selectedRound = "technical";
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function avgScore(ev) {
+      return ((ev.clarity_score + ev.technical_depth_score + ev.impact_score) / 3).toFixed(1);
+    }
+
+    function showError(msg) {
+      document.getElementById("errorText").textContent = msg;
+      document.getElementById("errorBox").classList.remove("hidden");
+    }
+
+    function hideError() {
+      document.getElementById("errorBox").classList.add("hidden");
+    }
+
+    function showView(viewId) {
+      ["setupView", "interviewView", "scorecardView"].forEach((id) => {
+        document.getElementById(id).classList.toggle("hidden", id !== viewId);
+      });
+      document.getElementById("resetBtn").classList.toggle("hidden", viewId === "setupView");
+    }
+
+    function resetApp() {
+      currentState = null;
+      document.getElementById("setupForm").reset();
+      document.getElementById("fileLabel").textContent = "Click to upload or drag & drop your resume";
+      document.getElementById("lastFeedbackCard").classList.add("hidden");
+      hideError();
+      showView("setupView");
+    }
+
+    // Round pill selector
+    document.querySelectorAll(".round-pill").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        selectedRound = btn.dataset.round;
+        document.querySelectorAll(".round-pill").forEach((b) => {
+          const active = b.dataset.round === selectedRound;
+          b.className = active
+            ? "round-pill py-2.5 px-4 rounded-xl text-sm font-medium border border-indigo-500 bg-indigo-600/20 text-indigo-200 transition"
+            : "round-pill py-2.5 px-4 rounded-xl text-sm font-medium border border-slate-800 bg-slate-950 text-slate-400 hover:text-slate-200 transition";
+        });
+      });
+    });
+
+    // Resume file input label & drag-and-drop
+    const resumeInput = document.getElementById("resumeInput");
+    const dropZone = document.getElementById("dropZone");
+
+    resumeInput.addEventListener("change", () => {
+      if (resumeInput.files.length > 0) {
+        document.getElementById("fileLabel").textContent = `Selected: ${resumeInput.files[0].name}`;
+      }
+    });
+
+    dropZone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropZone.classList.add("border-indigo-500");
+    });
+    dropZone.addEventListener("dragleave", () => dropZone.classList.remove("border-indigo-500"));
+    dropZone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropZone.classList.remove("border-indigo-500");
+      if (e.dataTransfer.files.length > 0) {
+        resumeInput.files = e.dataTransfer.files;
+        document.getElementById("fileLabel").textContent = `Selected: ${e.dataTransfer.files[0].name}`;
+      }
+    });
+
+    // Start Session
+    document.getElementById("setupForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      hideError();
+
+      if (!resumeInput.files.length) {
+        showError("Please upload a .pdf, .md, or .txt resume first.");
+        return;
+      }
+
+      const startBtn = document.getElementById("startBtn");
+      startBtn.disabled = true;
+      startBtn.textContent = "Analyzing Resume & Generating Q1...";
+
+      try {
+        const formData = new FormData();
+        formData.append("resume_file", resumeInput.files[0]);
+        formData.append("target_role", document.getElementById("targetRole").value);
+        formData.append("round_type", selectedRound);
+        formData.append("max_questions", document.getElementById("maxQuestions").value);
+        formData.append("job_description", document.getElementById("jobDescription").value);
+
+        const res = await fetch("/api/sessions", { method: "POST", body: formData });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Failed to start interview session.");
+
+        currentState = data;
+        renderInterviewRoom(currentState);
+        showView("interviewView");
+      } catch (err) {
+        showError(err.message);
+      } finally {
+        startBtn.disabled = false;
+        startBtn.textContent = "Start Interview";
+      }
+    });
+
+    function renderSkillPills(containerId, skills, styleClass) {
+      const container = document.getElementById(containerId);
+      if (!skills || skills.length === 0) {
+        container.innerHTML = `<span class="text-xs text-slate-500">None detected</span>`;
+        return;
+      }
+      container.innerHTML = skills
+        .map((s) => `<span class="text-xs px-2.5 py-1 rounded-lg border ${styleClass}">${escapeHtml(s)}</span>`)
+        .join("");
+    }
+
+    function renderInterviewRoom(state, lastEval = null) {
+      const activeTurn = state.turns[state.turns.length - 1];
+      document.getElementById("sidebarRound").textContent = `${state.round_type} round`;
+      document.getElementById("sidebarRole").textContent = state.target_role;
+      document.getElementById("progressLabel").textContent = `Question ${activeTurn.turn_number} of ${state.max_questions}`;
+      const pct = Math.min(100, Math.round((activeTurn.turn_number / state.max_questions) * 100));
+      document.getElementById("progressBar").style.width = `${pct}%`;
+
+      renderSkillPills(
+        "matchedSkills",
+        state.gap_analysis.matched_skills,
+        "bg-emerald-500/10 text-emerald-300 border-emerald-500/30"
+      );
+      renderSkillPills(
+        "missingSkills",
+        state.gap_analysis.missing_or_weak_areas,
+        "bg-amber-500/10 text-amber-300 border-amber-500/30"
+      );
+
+      document.getElementById("topicBadge").textContent = `Topic: ${activeTurn.topic}`;
+      document.getElementById("followupBadge").classList.toggle("hidden", !activeTurn.is_followup);
+      document.getElementById("questionText").textContent = activeTurn.question;
+      document.getElementById("answerInput").value = "";
+
+      if (lastEval) {
+        const score = avgScore(lastEval);
+        document.getElementById("lastScoreBadge").textContent = `${score} / 5.0`;
+        const tip =
+          (lastEval.improvements && lastEval.improvements[0]) ||
+          (lastEval.strengths && lastEval.strengths[0]) ||
+          "Answer recorded.";
+        document.getElementById("lastFeedbackTip").textContent = tip;
+        document.getElementById("lastFeedbackCard").classList.remove("hidden");
+      }
+    }
+
+    // Submit Answer
+    document.getElementById("answerForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      hideError();
+
+      const answer = document.getElementById("answerInput").value.trim();
+      if (!answer || !currentState) return;
+
+      const submitBtn = document.getElementById("submitAnswerBtn");
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Grading & Thinking...";
+
+      try {
+        const res = await fetch(`/api/sessions/${currentState.session_id}/answer`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ answer }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Failed to submit answer.");
+
+        currentState = data.state;
+        if (currentState.completed) {
+          renderScorecard(currentState);
+          showView("scorecardView");
+        } else {
+          renderInterviewRoom(currentState, data.evaluation);
+        }
+      } catch (err) {
+        showError(err.message);
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Submit Answer";
+      }
+    });
+
+    function renderScorecard(state) {
+      const scored = state.turns.filter((t) => t.evaluation);
+      const overall = scored.length
+        ? (scored.reduce((acc, t) => acc + parseFloat(avgScore(t.evaluation)), 0) / scored.length).toFixed(2)
+        : "0.0";
+
+      document.getElementById("scorecardTitle").textContent = `${state.target_role} — Scorecard`;
+      document.getElementById("scorecardMeta").textContent =
+        `${state.round_type.toUpperCase()} Round · ${scored.length} Questions Answered · Session #${state.session_id}`;
+      document.getElementById("overallScoreText").textContent = `${overall} / 5.0`;
+      document.getElementById("downloadReportBtn").href = `/api/sessions/${state.session_id}/report`;
+
+      const container = document.getElementById("turnsBreakdown");
+      container.innerHTML = scored
+        .map((turn) => {
+          const ev = turn.evaluation;
+          const strengthsHtml = (ev.strengths || []).map((s) => `<li>${escapeHtml(s)}</li>`).join("") || "<li>None noted</li>";
+          const improvementsHtml = (ev.improvements || []).map((s) => `<li>${escapeHtml(s)}</li>`).join("") || "<li>None noted</li>";
+
+          return `
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300">Q${turn.turn_number}</span>
+                  <span class="text-xs px-2.5 py-1 rounded-full bg-indigo-500/15 text-indigo-300">${escapeHtml(turn.topic)}</span>
+                  ${turn.is_followup ? `<span class="text-xs px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300">Follow-Up</span>` : ""}
+                </div>
+                <div class="flex gap-3 text-xs font-medium text-slate-300">
+                  <span>Clarity: <strong class="text-white">${ev.clarity_score}/5</strong></span>
+                  <span>Depth: <strong class="text-white">${ev.technical_depth_score}/5</strong></span>
+                  <span>Impact: <strong class="text-white">${ev.impact_score}/5</strong></span>
+                </div>
+              </div>
+
+              <h3 class="text-base font-semibold text-slate-100">${escapeHtml(turn.question)}</h3>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                <div class="bg-slate-950 border border-slate-800 rounded-xl p-4">
+                  <div class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Your Answer</div>
+                  <p class="text-slate-300 whitespace-pre-line">${escapeHtml(turn.user_answer)}</p>
+                </div>
+                <div class="bg-indigo-950/20 border border-indigo-500/30 rounded-xl p-4">
+                  <div class="text-xs font-semibold uppercase tracking-wider text-indigo-300 mb-2">Stronger Answer Example</div>
+                  <p class="text-slate-200 whitespace-pre-line">${escapeHtml(ev.stronger_answer_example || "No example provided.")}</p>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs text-slate-300">
+                <div>
+                  <span class="font-semibold text-emerald-400">Strengths:</span>
+                  <ul class="list-disc list-inside mt-1 space-y-1">${strengthsHtml}</ul>
+                </div>
+                <div>
+                  <span class="font-semibold text-amber-400">To Improve:</span>
+                  <ul class="list-disc list-inside mt-1 space-y-1">${improvementsHtml}</ul>
+                </div>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+  </script>
+</body>
+</html>
