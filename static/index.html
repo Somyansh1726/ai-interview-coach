@@ -1,498 +1,389 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI Interview Coach — Local Agentic Mock Interviewer</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <title>PARLEY — Offline Interview Console</title>
+
+  <!-- Progressive font enhancement; works offline via local fallback stack -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&family=Inter:wght@600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap"
+    rel="stylesheet"
+  />
+
+  <link rel="stylesheet" href="/static/styles.css" />
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen font-sans antialiased">
-
-  <!-- Top Navbar -->
-  <header class="border-b border-slate-800/80 bg-slate-900/70 backdrop-blur sticky top-0 z-10">
-    <div class="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
-      <div class="flex items-center gap-3">
-        <div class="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center font-bold text-white shadow-lg shadow-indigo-500/20">
-          AI
-        </div>
-        <span class="font-semibold tracking-tight text-lg">Interview Coach</span>
-        <span class="text-xs px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700">
-          Local · Ollama
-        </span>
-      </div>
-      <button id="resetBtn" onclick="resetApp()" class="hidden text-sm text-slate-400 hover:text-white transition">
-        + New Session
-      </button>
-    </div>
-  </header>
-
-  <main class="max-w-6xl mx-auto px-6 py-10">
-    <!-- Error Banner -->
-    <div id="errorBox" class="hidden mb-6 p-4 rounded-xl bg-rose-950/70 border border-rose-500/40 text-rose-200 text-sm flex items-center justify-between">
-      <span id="errorText"></span>
-      <button onclick="hideError()" class="text-rose-300 hover:text-white font-semibold ml-4">Dismiss</button>
-    </div>
-
-    <!-- ==================== VIEW 1: SETUP ==================== -->
-    <section id="setupView" class="max-w-2xl mx-auto">
-      <div class="text-center mb-8">
-        <h1 class="text-3xl font-bold tracking-tight">Practice like it’s the real loop.</h1>
-        <p class="text-slate-400 mt-2 text-sm">
-          Upload your resume, target a job description, and get drilled with adaptive follow-up questions.
-        </p>
-      </div>
-
-      <form id="setupForm" class="bg-slate-900 border border-slate-800 rounded-2xl p-8 shadow-xl space-y-6">
-        <!-- Resume Dropzone -->
-        <div>
-          <label class="block text-sm font-medium text-slate-300 mb-2">Resume (.pdf, .md, .txt)</label>
-          <label id="dropZone" class="flex flex-col items-center justify-center border-2 border-dashed border-slate-700 hover:border-indigo-500 rounded-xl p-6 cursor-pointer transition bg-slate-950/50">
-            <span class="text-sm font-medium text-slate-200" id="fileLabel">Click to upload or drag &amp; drop your resume</span>
-            <span class="text-xs text-slate-500 mt-1">Parsed locally and deleted immediately after extraction</span>
-            <input id="resumeInput" type="file" accept=".pdf,.md,.txt" class="hidden" required />
-          </label>
-        </div>
-
-        <!-- Target Role & Question Count -->
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div class="sm:col-span-2">
-            <label for="targetRole" class="block text-sm font-medium text-slate-300 mb-2">Target Role</label>
-            <input
-              id="targetRole"
-              type="text"
-              value="Software / AI Engineer"
-              class="w-full rounded-xl bg-slate-950 border border-slate-800 px-4 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-indigo-500"
-              required
-            />
-          </div>
-          <div>
-            <label for="maxQuestions" class="block text-sm font-medium text-slate-300 mb-2">Questions</label>
-            <select
-              id="maxQuestions"
-              class="w-full rounded-xl bg-slate-950 border border-slate-800 px-4 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-indigo-500"
-            >
-              <option value="3">3 (Quick)</option>
-              <option value="6" selected>6 (Standard)</option>
-              <option value="8">8 (Deep Dive)</option>
-            </select>
-          </div>
-        </div>
-
-        <!-- Round Type Pills -->
-        <div>
-          <label class="block text-sm font-medium text-slate-300 mb-2">Interview Round</label>
-          <div class="grid grid-cols-3 gap-3" id="roundPills">
-            <button type="button" data-round="technical" class="round-pill py-2.5 px-4 rounded-xl text-sm font-medium border border-indigo-500 bg-indigo-600/20 text-indigo-200 transition">
-              Technical
-            </button>
-            <button type="button" data-round="behavioral" class="round-pill py-2.5 px-4 rounded-xl text-sm font-medium border border-slate-800 bg-slate-950 text-slate-400 hover:text-slate-200 transition">
-              Behavioral
-            </button>
-            <button type="button" data-round="recruiter" class="round-pill py-2.5 px-4 rounded-xl text-sm font-medium border border-slate-800 bg-slate-950 text-slate-400 hover:text-slate-200 transition">
-              Recruiter
-            </button>
-          </div>
-        </div>
-
-        <!-- Job Description -->
-        <div>
-          <label for="jobDescription" class="block text-sm font-medium text-slate-300 mb-2">
-            Job Description <span class="text-slate-500 font-normal">(optional — targets skill gaps)</span>
-          </label>
-          <textarea
-            id="jobDescription"
-            rows="4"
-            placeholder="Paste the job description or key required skills (e.g., Python, FastAPI, Docker, SQL, RAG)..."
-            class="w-full rounded-xl bg-slate-950 border border-slate-800 p-4 text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-indigo-500"
-          ></textarea>
-        </div>
-
-        <button
-          id="startBtn"
-          type="submit"
-          class="w-full py-3 px-6 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed font-semibold text-white transition shadow-lg shadow-indigo-600/20"
-        >
-          Start Interview
+<body>
+  <div class="app-shell">
+    <!-- ==================== TOP NAVBAR ==================== -->
+    <header class="navbar">
+      <div class="navbar-left">
+        <span class="brand">PARLEY</span>
+        <button type="button" class="nav-reset-btn is-hidden" id="new-session-btn">
+          + NEW SESSION
         </button>
-      </form>
-    </section>
+      </div>
 
-    <!-- ==================== VIEW 2: INTERVIEW ROOM ==================== -->
-    <section id="interviewView" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-8">
-      <!-- Left Sidebar: Context & Skill Gap -->
-      <aside class="lg:col-span-4 space-y-6">
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5">
-          <div>
-            <span id="sidebarRound" class="text-xs uppercase tracking-wider font-semibold text-indigo-400">Technical Round</span>
-            <h2 id="sidebarRole" class="text-lg font-bold mt-1">Software / AI Engineer</h2>
-          </div>
+      <div class="stage-indicator" id="stage-indicator">( 01 / SETUP )</div>
 
-          <!-- Progress Bar -->
-          <div>
-            <div class="flex justify-between text-xs text-slate-400 mb-2">
-              <span>Progress</span>
-              <span id="progressLabel">Question 1 of 6</span>
-            </div>
-            <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
-              <div id="progressBar" class="h-full bg-indigo-500 transition-all duration-300" style="width: 16%"></div>
-            </div>
-          </div>
+      <div class="status-pill" id="ollama-status" title="Checking local Ollama server...">
+        <span class="status-dot" id="status-dot"></span>
+        <span id="status-text">LOCAL · OLLAMA · 127.0.0.1:8000</span>
+      </div>
+    </header>
 
-          <!-- Matched Skills -->
-          <div>
-            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Matched Resume Skills</h3>
-            <div id="matchedSkills" class="flex flex-wrap gap-1.5"></div>
-          </div>
+    <!-- GLOBAL ERROR STRIP -->
+    <div class="error-banner is-hidden" id="error-banner" role="alert">
+      <span id="error-text"></span>
+      <button type="button" class="error-dismiss" id="error-dismiss">DISMISS</button>
+    </div>
 
-          <!-- Missing / Gap Skills -->
-          <div>
-            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Targeted JD Gaps</h3>
-            <div id="missingSkills" class="flex flex-wrap gap-1.5"></div>
-          </div>
-        </div>
-      </aside>
-
-      <!-- Main Stage: Question & Answer -->
-      <div class="lg:col-span-8 space-y-6">
-        <!-- Last Turn Quick Coach Feedback -->
-        <div id="lastFeedbackCard" class="hidden bg-slate-900/90 border border-slate-800 rounded-2xl p-5">
-          <div class="flex items-center justify-between mb-2">
-            <span class="text-xs font-semibold uppercase tracking-wider text-emerald-400">Previous Answer Scored</span>
-            <span id="lastScoreBadge" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-              4.0 / 5.0
-            </span>
-          </div>
-          <p id="lastFeedbackTip" class="text-sm text-slate-300"></p>
+    <!-- ==================== VIEW 1: 01 / SETUP ==================== -->
+    <main id="view-setup" class="split-workspace">
+      <!-- LEFT OCHRE CONSOLE -->
+      <section class="left-panel">
+        <div class="left-top">
+          <p class="eyebrow">01 INTERACTIVE CONSOLE</p>
+          <h1 class="hero-headline">
+            Test your <span class="serif-italic">answers</span><br />
+            offline.
+          </h1>
         </div>
 
-        <!-- Active Question Card -->
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-8 shadow-xl space-y-6">
-          <div class="flex flex-wrap items-center gap-2">
-            <span id="topicBadge" class="text-xs font-medium px-3 py-1 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
-              Topic: python
-            </span>
-            <span id="followupBadge" class="hidden text-xs font-medium px-3 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
-              Follow-Up Deep Dive
-            </span>
+        <div class="reel-stage">
+          <div class="reel-wrapper" id="tape-reel" title="Drag or scroll to dial question count">
+            <svg viewBox="0 0 320 320" class="tape-reel-svg" aria-label="Interactive Parley Tape Reel">
+              <defs>
+                <mask id="flange-windows-setup">
+                  <rect width="320" height="320" fill="white" />
+                  <g fill="black">
+                    <path d="M 136 52 A 112 112 0 0 1 184 52 L 173 102 A 60 60 0 0 0 147 102 Z" transform="rotate(0 160 160)" />
+                    <path d="M 136 52 A 112 112 0 0 1 184 52 L 173 102 A 60 60 0 0 0 147 102 Z" transform="rotate(60 160 160)" />
+                    <path d="M 136 52 A 112 112 0 0 1 184 52 L 173 102 A 60 60 0 0 0 147 102 Z" transform="rotate(120 160 160)" />
+                    <path d="M 136 52 A 112 112 0 0 1 184 52 L 173 102 A 60 60 0 0 0 147 102 Z" transform="rotate(180 160 160)" />
+                    <path d="M 136 52 A 112 112 0 0 1 184 52 L 173 102 A 60 60 0 0 0 147 102 Z" transform="rotate(240 160 160)" />
+                    <path d="M 136 52 A 112 112 0 0 1 184 52 L 173 102 A 60 60 0 0 0 147 102 Z" transform="rotate(300 160 160)" />
+                  </g>
+                </mask>
+              </defs>
+
+              <circle cx="164" cy="166" r="144" fill="#1A1612" opacity="0.22" />
+
+              <g id="reel-rotor" class="reel-rotor">
+                <circle cx="160" cy="160" r="103" fill="#3B2E24" stroke="#1A1612" stroke-width="2" />
+                <circle cx="160" cy="160" r="95" fill="none" stroke="#281E17" stroke-width="1.5" />
+                <circle cx="160" cy="160" r="87" fill="none" stroke="#281E17" stroke-width="1.5" />
+                <circle cx="160" cy="160" r="79" fill="none" stroke="#281E17" stroke-width="1.5" />
+                <circle cx="160" cy="160" r="71" fill="none" stroke="#281E17" stroke-width="1.5" />
+
+                <circle cx="160" cy="160" r="144" fill="#F5EFE6" mask="url(#flange-windows-setup)" />
+                <circle cx="160" cy="160" r="144" fill="none" stroke="#1A1612" stroke-width="2.5" />
+                <circle cx="160" cy="160" r="138" fill="none" stroke="#1A1612" stroke-width="1.2" opacity="0.65" />
+
+                <g fill="none" stroke="#1A1612" stroke-width="2.2" stroke-linejoin="round">
+                  <path d="M 136 52 A 112 112 0 0 1 184 52 L 173 102 A 60 60 0 0 0 147 102 Z" transform="rotate(0 160 160)" />
+                  <path d="M 136 52 A 112 112 0 0 1 184 52 L 173 102 A 60 60 0 0 0 147 102 Z" transform="rotate(60 160 160)" />
+                  <path d="M 136 52 A 112 112 0 0 1 184 52 L 173 102 A 60 60 0 0 0 147 102 Z" transform="rotate(120 160 160)" />
+                  <path d="M 136 52 A 112 112 0 0 1 184 52 L 173 102 A 60 60 0 0 0 147 102 Z" transform="rotate(180 160 160)" />
+                  <path d="M 136 52 A 112 112 0 0 1 184 52 L 173 102 A 60 60 0 0 0 147 102 Z" transform="rotate(240 160 160)" />
+                  <path d="M 136 52 A 112 112 0 0 1 184 52 L 173 102 A 60 60 0 0 0 147 102 Z" transform="rotate(300 160 160)" />
+                </g>
+
+                <g stroke="#1A1612" stroke-width="1.6">
+                  <g transform="rotate(30 160 160) translate(160 112)">
+                    <circle r="5" fill="#DDD6CA" />
+                    <line x1="-3.5" y1="2.5" x2="3.5" y2="-2.5" />
+                  </g>
+                  <g transform="rotate(150 160 160) translate(160 112)">
+                    <circle r="5" fill="#DDD6CA" />
+                    <line x1="-3.5" y1="-2.5" x2="3.5" y2="2.5" />
+                  </g>
+                  <g transform="rotate(270 160 160) translate(160 112)">
+                    <circle r="5" fill="#DDD6CA" />
+                    <line x1="-3.5" y1="2.5" x2="3.5" y2="-2.5" />
+                  </g>
+                </g>
+
+                <circle cx="160" cy="160" r="36" fill="#E9E2D5" stroke="#1A1612" stroke-width="2.2" />
+                <circle cx="160" cy="160" r="28" fill="#F5EFE6" stroke="#1A1612" stroke-width="1.6" />
+                <circle cx="160" cy="160" r="14" fill="#1A1612" />
+                <g fill="#1A1612">
+                  <rect x="157" y="138" width="6" height="14" rx="2" transform="rotate(0 160 160)" />
+                  <rect x="157" y="138" width="6" height="14" rx="2" transform="rotate(120 160 160)" />
+                  <rect x="157" y="138" width="6" height="14" rx="2" transform="rotate(240 160 160)" />
+                </g>
+                <circle cx="160" cy="160" r="6" fill="#F5EFE6" stroke="#1A1612" stroke-width="1.5" />
+              </g>
+            </svg>
+          </div>
+        </div>
+
+        <div class="hardware-deck">
+          <div class="deck-cell">
+            <span class="deck-label">QUESTIONS</span>
+            <button
+              type="button"
+              class="counter-box"
+              id="question-counter"
+              title="Click or spin reel to dial total questions (3-12)"
+            >
+              01 / 06
+            </button>
           </div>
 
-          <p id="questionText" class="text-xl font-medium leading-relaxed text-slate-100">
-            Loading your first question...
-          </p>
+          <div class="deck-cell">
+            <label class="deck-label" for="pace-slider">PACE</label>
+            <div class="fader-wrap">
+              <input type="range" id="pace-slider" class="hardware-slider" min="1" max="5" step="1" value="1" />
+              <div class="slider-ticks">
+                <span>1</span><span>2</span><span>3</span><span>4</span><span>5</span>
+              </div>
+            </div>
+          </div>
 
-          <form id="answerForm" class="space-y-4">
-            <textarea
-              id="answerInput"
-              rows="6"
-              placeholder="Write a clear, concrete answer (mention architecture, trade-offs, and measurable impact)..."
-              class="w-full rounded-xl bg-slate-950 border border-slate-800 p-4 text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-indigo-500"
-              required
-            ></textarea>
+          <div class="deck-cell">
+            <label class="deck-label" for="stress-slider">STRESS</label>
+            <div class="fader-wrap">
+              <input type="range" id="stress-slider" class="hardware-slider" min="1" max="5" step="1" value="3" />
+              <div class="slider-ticks">
+                <span>1</span><span>2</span><span>3</span><span>4</span><span>5</span>
+              </div>
+            </div>
+          </div>
+        </div>
 
-            <div class="flex items-center justify-between">
-              <span class="text-xs text-slate-500">Tip: Be specific — vague answers trigger follow-up grilling.</span>
-              <button
-                id="submitAnswerBtn"
-                type="submit"
-                class="py-2.5 px-6 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed font-semibold text-sm text-white transition"
-              >
-                Submit Answer
+        <footer class="panel-footer">
+          <span id="footer-model">MODEL: qwen2.5:1.5b</span>
+          <span>MODE: Adaptive</span>
+          <span>PRIVACY: Offline</span>
+        </footer>
+      </section>
+
+      <!-- RIGHT CREAM SETUP FORM -->
+      <section class="right-panel">
+        <div class="form-center-wrap">
+          <form id="setup-form" class="setup-form">
+            <div class="form-block">
+              <div class="label-row">
+                <label class="field-label" for="resume-input">01 RESUME OR CONTEXT</label>
+                <button type="button" class="clear-file-btn is-hidden" id="clear-file-btn">CLEAR FILE</button>
+              </div>
+              <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Upload PDF, MD, or TXT resume">
+                <input type="file" id="resume-input" accept=".pdf,.txt,.md" hidden />
+                <span class="dropzone-text" id="dropzone-text">
+                  Drop PDF / TXT resume here, or <strong>browse</strong>
+                </span>
+              </div>
+            </div>
+
+            <div class="form-block">
+              <span class="field-label">02 INTERVIEW TYPE</span>
+              <div class="type-row" role="radiogroup" aria-label="Interview Type">
+                <button type="button" class="type-btn is-active" data-round="technical">
+                  <span class="active-dot"></span>Technical
+                </button>
+                <button type="button" class="type-btn" data-round="behavioral">
+                  Behavioral
+                </button>
+                <button type="button" class="type-btn" data-round="system_design">
+                  System Design
+                </button>
+              </div>
+            </div>
+
+            <div class="form-block">
+              <label class="field-label" for="target-role">03 TARGET ROLE</label>
+              <input
+                type="text"
+                id="target-role"
+                class="text-input"
+                placeholder="e.g. Junior UI/UX Designer, Python Backend Intern"
+              />
+            </div>
+
+            <div class="form-block">
+              <label class="field-label" for="job-description">04 JOB DESCRIPTION (OPTIONAL)</label>
+              <textarea
+                id="job-description"
+                class="textarea-input"
+                placeholder="Paste JD or specific topics you want grilled on..."
+              ></textarea>
+            </div>
+
+            <div class="form-block cta-block">
+              <button type="submit" class="primary-btn" id="start-btn">
+                Start Interview Session &rarr;
               </button>
             </div>
           </form>
         </div>
-      </div>
-    </section>
 
-    <!-- ==================== VIEW 3: SCORECARD ==================== -->
-    <section id="scorecardView" class="hidden space-y-8">
-      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-        <div>
-          <span class="text-xs uppercase tracking-wider font-semibold text-indigo-400">Interview Complete</span>
-          <h2 id="scorecardTitle" class="text-2xl font-bold mt-1">Final Performance Scorecard</h2>
-          <p id="scorecardMeta" class="text-sm text-slate-400 mt-1"></p>
+        <footer class="panel-footer">
+          <span id="est-session">EST. SESSION: ~12 MIN</span>
+          <span>CTRL + ENTER TO START</span>
+        </footer>
+      </section>
+    </main>
+
+    <!-- ==================== VIEW 2: 02 / INTERVIEW ==================== -->
+    <main id="view-interview" class="split-workspace is-hidden">
+      <!-- LEFT OCHRE LIVE DECK -->
+      <section class="left-panel interview-left">
+        <div class="left-top">
+          <p class="eyebrow" id="room-round">TECHNICAL ROUND</p>
+          <h2 class="room-role-title" id="room-role">Software / AI Engineer</h2>
         </div>
 
-        <div class="flex items-center gap-4">
-          <div class="text-right">
-            <div class="text-xs text-slate-400">Overall Average</div>
-            <div id="overallScoreText" class="text-3xl font-extrabold text-indigo-400">0.0 / 5.0</div>
+        <div class="room-reel-stage">
+          <div class="room-reel-wrap">
+            <svg viewBox="0 0 320 320" class="tape-reel-svg" aria-label="Live Session Tape Reel">
+              <defs>
+                <mask id="flange-windows-room">
+                  <rect width="320" height="320" fill="white" />
+                  <g fill="black">
+                    <path d="M 136 52 A 112 112 0 0 1 184 52 L 173 102 A 60 60 0 0 0 147 102 Z" transform="rotate(0 160 160)" />
+                    <path d="M 136 52 A 112 112 0 0 1 184 52 L 173 102 A 60 60 0 0 0 147 102 Z" transform="rotate(60 160 160)" />
+                    <path d="M 136 52 A 112 112 0 0 1 184 52 L 173 102 A 60 60 0 0 0 147 102 Z" transform="rotate(120 160 160)" />
+                    <path d="M 136 52 A 112 112 0 0 1 184 52 L 173 102 A 60 60 0 0 0 147 102 Z" transform="rotate(180 160 160)" />
+                    <path d="M 136 52 A 112 112 0 0 1 184 52 L 173 102 A 60 60 0 0 0 147 102 Z" transform="rotate(240 160 160)" />
+                    <path d="M 136 52 A 112 112 0 0 1 184 52 L 173 102 A 60 60 0 0 0 147 102 Z" transform="rotate(300 160 160)" />
+                  </g>
+                </mask>
+              </defs>
+              <circle cx="164" cy="166" r="144" fill="#1A1612" opacity="0.22" />
+              <g id="room-reel-rotor" class="reel-rotor">
+                <circle cx="160" cy="160" r="103" fill="#3B2E24" stroke="#1A1612" stroke-width="2" />
+                <circle cx="160" cy="160" r="89" fill="none" stroke="#281E17" stroke-width="1.5" />
+                <circle cx="160" cy="160" r="75" fill="none" stroke="#281E17" stroke-width="1.5" />
+                <circle cx="160" cy="160" r="144" fill="#F5EFE6" mask="url(#flange-windows-room)" />
+                <circle cx="160" cy="160" r="144" fill="none" stroke="#1A1612" stroke-width="2.5" />
+                <g fill="none" stroke="#1A1612" stroke-width="2.2" stroke-linejoin="round">
+                  <path d="M 136 52 A 112 112 0 0 1 184 52 L 173 102 A 60 60 0 0 0 147 102 Z" transform="rotate(0 160 160)" />
+                  <path d="M 136 52 A 112 112 0 0 1 184 52 L 173 102 A 60 60 0 0 0 147 102 Z" transform="rotate(60 160 160)" />
+                  <path d="M 136 52 A 112 112 0 0 1 184 52 L 173 102 A 60 60 0 0 0 147 102 Z" transform="rotate(120 160 160)" />
+                  <path d="M 136 52 A 112 112 0 0 1 184 52 L 173 102 A 60 60 0 0 0 147 102 Z" transform="rotate(180 160 160)" />
+                  <path d="M 136 52 A 112 112 0 0 1 184 52 L 173 102 A 60 60 0 0 0 147 102 Z" transform="rotate(240 160 160)" />
+                  <path d="M 136 52 A 112 112 0 0 1 184 52 L 173 102 A 60 60 0 0 0 147 102 Z" transform="rotate(300 160 160)" />
+                </g>
+                <circle cx="160" cy="160" r="36" fill="#E9E2D5" stroke="#1A1612" stroke-width="2.2" />
+                <circle cx="160" cy="160" r="14" fill="#1A1612" />
+                <circle cx="160" cy="160" r="6" fill="#F5EFE6" stroke="#1A1612" stroke-width="1.5" />
+              </g>
+            </svg>
           </div>
-          <a
-            id="downloadReportBtn"
-            href="#"
-            download="interview-scorecard.md"
-            class="py-2.5 px-5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sm font-medium text-white transition"
-          >
-            Download .md
-          </a>
+          <span class="reel-state-label" id="reel-state-label">AWAITING ANSWER</span>
         </div>
-      </div>
 
-      <div id="turnsBreakdown" class="space-y-6"></div>
-    </section>
-  </main>
+        <div class="room-skills-panel">
+          <div class="skill-group">
+            <span class="deck-label">MATCHED SKILLS</span>
+            <div class="pill-wrap" id="room-matched-skills"></div>
+          </div>
+          <div class="skill-group">
+            <span class="deck-label">TARGETED JD GAPS</span>
+            <div class="pill-wrap" id="room-missing-skills"></div>
+          </div>
+        </div>
 
-  <script>
-    let currentState = null;
-    let selectedRound = "technical";
+        <div class="hardware-deck room-deck">
+          <div class="deck-cell">
+            <span class="deck-label">TURN</span>
+            <div class="counter-box counter-static" id="room-progress">01 / 06</div>
+          </div>
+          <div class="deck-cell">
+            <span class="deck-label">PACE</span>
+            <div class="deck-readout" id="room-pace">1 / 5</div>
+          </div>
+          <div class="deck-cell">
+            <span class="deck-label">STRESS</span>
+            <div class="deck-readout" id="room-stress">3 / 5</div>
+          </div>
+        </div>
 
-    function escapeHtml(str) {
-      return String(str ?? "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
-    }
+        <footer class="panel-footer">
+          <span id="room-session-id">SESSION: #--------</span>
+          <span>MODE: Adaptive</span>
+          <span>PRIVACY: Offline</span>
+        </footer>
+      </section>
 
-    function avgScore(ev) {
-      return ((ev.clarity_score + ev.technical_depth_score + ev.impact_score) / 3).toFixed(1);
-    }
-
-    function showError(msg) {
-      document.getElementById("errorText").textContent = msg;
-      document.getElementById("errorBox").classList.remove("hidden");
-    }
-
-    function hideError() {
-      document.getElementById("errorBox").classList.add("hidden");
-    }
-
-    function showView(viewId) {
-      ["setupView", "interviewView", "scorecardView"].forEach((id) => {
-        document.getElementById(id).classList.toggle("hidden", id !== viewId);
-      });
-      document.getElementById("resetBtn").classList.toggle("hidden", viewId === "setupView");
-    }
-
-    function resetApp() {
-      currentState = null;
-      document.getElementById("setupForm").reset();
-      document.getElementById("fileLabel").textContent = "Click to upload or drag & drop your resume";
-      document.getElementById("lastFeedbackCard").classList.add("hidden");
-      hideError();
-      showView("setupView");
-    }
-
-    // Round pill selector
-    document.querySelectorAll(".round-pill").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        selectedRound = btn.dataset.round;
-        document.querySelectorAll(".round-pill").forEach((b) => {
-          const active = b.dataset.round === selectedRound;
-          b.className = active
-            ? "round-pill py-2.5 px-4 rounded-xl text-sm font-medium border border-indigo-500 bg-indigo-600/20 text-indigo-200 transition"
-            : "round-pill py-2.5 px-4 rounded-xl text-sm font-medium border border-slate-800 bg-slate-950 text-slate-400 hover:text-slate-200 transition";
-        });
-      });
-    });
-
-    // Resume file input label & drag-and-drop
-    const resumeInput = document.getElementById("resumeInput");
-    const dropZone = document.getElementById("dropZone");
-
-    resumeInput.addEventListener("change", () => {
-      if (resumeInput.files.length > 0) {
-        document.getElementById("fileLabel").textContent = `Selected: ${resumeInput.files[0].name}`;
-      }
-    });
-
-    dropZone.addEventListener("dragover", (e) => {
-      e.preventDefault();
-      dropZone.classList.add("border-indigo-500");
-    });
-    dropZone.addEventListener("dragleave", () => dropZone.classList.remove("border-indigo-500"));
-    dropZone.addEventListener("drop", (e) => {
-      e.preventDefault();
-      dropZone.classList.remove("border-indigo-500");
-      if (e.dataTransfer.files.length > 0) {
-        resumeInput.files = e.dataTransfer.files;
-        document.getElementById("fileLabel").textContent = `Selected: ${e.dataTransfer.files[0].name}`;
-      }
-    });
-
-    // Start Session
-    document.getElementById("setupForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      hideError();
-
-      if (!resumeInput.files.length) {
-        showError("Please upload a .pdf, .md, or .txt resume first.");
-        return;
-      }
-
-      const startBtn = document.getElementById("startBtn");
-      startBtn.disabled = true;
-      startBtn.textContent = "Analyzing Resume & Generating Q1...";
-
-      try {
-        const formData = new FormData();
-        formData.append("resume_file", resumeInput.files[0]);
-        formData.append("target_role", document.getElementById("targetRole").value);
-        formData.append("round_type", selectedRound);
-        formData.append("max_questions", document.getElementById("maxQuestions").value);
-        formData.append("job_description", document.getElementById("jobDescription").value);
-
-        const res = await fetch("/api/sessions", { method: "POST", body: formData });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || "Failed to start interview session.");
-
-        currentState = data;
-        renderInterviewRoom(currentState);
-        showView("interviewView");
-      } catch (err) {
-        showError(err.message);
-      } finally {
-        startBtn.disabled = false;
-        startBtn.textContent = "Start Interview";
-      }
-    });
-
-    function renderSkillPills(containerId, skills, styleClass) {
-      const container = document.getElementById(containerId);
-      if (!skills || skills.length === 0) {
-        container.innerHTML = `<span class="text-xs text-slate-500">None detected</span>`;
-        return;
-      }
-      container.innerHTML = skills
-        .map((s) => `<span class="text-xs px-2.5 py-1 rounded-lg border ${styleClass}">${escapeHtml(s)}</span>`)
-        .join("");
-    }
-
-    function renderInterviewRoom(state, lastEval = null) {
-      const activeTurn = state.turns[state.turns.length - 1];
-      document.getElementById("sidebarRound").textContent = `${state.round_type} round`;
-      document.getElementById("sidebarRole").textContent = state.target_role;
-      document.getElementById("progressLabel").textContent = `Question ${activeTurn.turn_number} of ${state.max_questions}`;
-      const pct = Math.min(100, Math.round((activeTurn.turn_number / state.max_questions) * 100));
-      document.getElementById("progressBar").style.width = `${pct}%`;
-
-      renderSkillPills(
-        "matchedSkills",
-        state.gap_analysis.matched_skills,
-        "bg-emerald-500/10 text-emerald-300 border-emerald-500/30"
-      );
-      renderSkillPills(
-        "missingSkills",
-        state.gap_analysis.missing_or_weak_areas,
-        "bg-amber-500/10 text-amber-300 border-amber-500/30"
-      );
-
-      document.getElementById("topicBadge").textContent = `Topic: ${activeTurn.topic}`;
-      document.getElementById("followupBadge").classList.toggle("hidden", !activeTurn.is_followup);
-      document.getElementById("questionText").textContent = activeTurn.question;
-      document.getElementById("answerInput").value = "";
-
-      if (lastEval) {
-        const score = avgScore(lastEval);
-        document.getElementById("lastScoreBadge").textContent = `${score} / 5.0`;
-        const tip =
-          (lastEval.improvements && lastEval.improvements[0]) ||
-          (lastEval.strengths && lastEval.strengths[0]) ||
-          "Answer recorded.";
-        document.getElementById("lastFeedbackTip").textContent = tip;
-        document.getElementById("lastFeedbackCard").classList.remove("hidden");
-      }
-    }
-
-    // Submit Answer
-    document.getElementById("answerForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      hideError();
-
-      const answer = document.getElementById("answerInput").value.trim();
-      if (!answer || !currentState) return;
-
-      const submitBtn = document.getElementById("submitAnswerBtn");
-      submitBtn.disabled = true;
-      submitBtn.textContent = "Grading & Thinking...";
-
-      try {
-        const res = await fetch(`/api/sessions/${currentState.session_id}/answer`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ answer }),
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || "Failed to submit answer.");
-
-        currentState = data.state;
-        if (currentState.completed) {
-          renderScorecard(currentState);
-          showView("scorecardView");
-        } else {
-          renderInterviewRoom(currentState, data.evaluation);
-        }
-      } catch (err) {
-        showError(err.message);
-      } finally {
-        submitBtn.disabled = false;
-        submitBtn.textContent = "Submit Answer";
-      }
-    });
-
-    function renderScorecard(state) {
-      const scored = state.turns.filter((t) => t.evaluation);
-      const overall = scored.length
-        ? (scored.reduce((acc, t) => acc + parseFloat(avgScore(t.evaluation)), 0) / scored.length).toFixed(2)
-        : "0.0";
-
-      document.getElementById("scorecardTitle").textContent = `${state.target_role} — Scorecard`;
-      document.getElementById("scorecardMeta").textContent =
-        `${state.round_type.toUpperCase()} Round · ${scored.length} Questions Answered · Session #${state.session_id}`;
-      document.getElementById("overallScoreText").textContent = `${overall} / 5.0`;
-      document.getElementById("downloadReportBtn").href = `/api/sessions/${state.session_id}/report`;
-
-      const container = document.getElementById("turnsBreakdown");
-      container.innerHTML = scored
-        .map((turn) => {
-          const ev = turn.evaluation;
-          const strengthsHtml = (ev.strengths || []).map((s) => `<li>${escapeHtml(s)}</li>`).join("") || "<li>None noted</li>";
-          const improvementsHtml = (ev.improvements || []).map((s) => `<li>${escapeHtml(s)}</li>`).join("") || "<li>None noted</li>";
-
-          return `
-            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex items-center gap-2">
-                  <span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300">Q${turn.turn_number}</span>
-                  <span class="text-xs px-2.5 py-1 rounded-full bg-indigo-500/15 text-indigo-300">${escapeHtml(turn.topic)}</span>
-                  ${turn.is_followup ? `<span class="text-xs px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300">Follow-Up</span>` : ""}
-                </div>
-                <div class="flex gap-3 text-xs font-medium text-slate-300">
-                  <span>Clarity: <strong class="text-white">${ev.clarity_score}/5</strong></span>
-                  <span>Depth: <strong class="text-white">${ev.technical_depth_score}/5</strong></span>
-                  <span>Impact: <strong class="text-white">${ev.impact_score}/5</strong></span>
-                </div>
+      <!-- RIGHT CREAM QUESTION & ANSWER WORKSPACE -->
+      <section class="right-panel">
+        <div class="interview-stage-wrap">
+          <div class="interview-stage">
+            <!-- Previous Answer Feedback Strip -->
+            <div class="feedback-card is-hidden" id="last-feedback-card">
+              <div class="feedback-header">
+                <span class="field-label">PREVIOUS TURN EVALUATED</span>
+                <span class="score-chip" id="last-score-badge">4.0 / 5.0</span>
               </div>
-
-              <h3 class="text-base font-semibold text-slate-100">${escapeHtml(turn.question)}</h3>
-
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                <div class="bg-slate-950 border border-slate-800 rounded-xl p-4">
-                  <div class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Your Answer</div>
-                  <p class="text-slate-300 whitespace-pre-line">${escapeHtml(turn.user_answer)}</p>
-                </div>
-                <div class="bg-indigo-950/20 border border-indigo-500/30 rounded-xl p-4">
-                  <div class="text-xs font-semibold uppercase tracking-wider text-indigo-300 mb-2">Stronger Answer Example</div>
-                  <p class="text-slate-200 whitespace-pre-line">${escapeHtml(ev.stronger_answer_example || "No example provided.")}</p>
-                </div>
-              </div>
-
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs text-slate-300">
-                <div>
-                  <span class="font-semibold text-emerald-400">Strengths:</span>
-                  <ul class="list-disc list-inside mt-1 space-y-1">${strengthsHtml}</ul>
-                </div>
-                <div>
-                  <span class="font-semibold text-amber-400">To Improve:</span>
-                  <ul class="list-disc list-inside mt-1 space-y-1">${improvementsHtml}</ul>
-                </div>
-              </div>
+              <p class="feedback-tip" id="last-feedback-tip"></p>
             </div>
-          `;
-        })
-        .join("");
-    }
-  </script>
+
+            <!-- Active Question Block -->
+            <div class="question-block">
+              <div class="badge-row">
+                <span class="tag-pill" id="topic-badge">TOPIC: GENERAL</span>
+                <span class="tag-pill tag-followup is-hidden" id="followup-badge">FOLLOW-UP DEEP DIVE</span>
+              </div>
+              <p class="question-text" id="question-text">Loading question...</p>
+            </div>
+
+            <!-- Answer Form -->
+            <form id="answer-form" class="answer-form">
+              <label class="field-label" for="answer-input">YOUR RESPONSE</label>
+              <textarea
+                id="answer-input"
+                class="textarea-input answer-textarea"
+                placeholder="Explain your approach clearly — mention architecture, trade-offs, and concrete results..."
+                required
+              ></textarea>
+              <button type="submit" class="primary-btn" id="submit-answer-btn">
+                Submit Answer &rarr;
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <footer class="panel-footer">
+          <span id="room-status-footer">VAGUE ANSWERS TRIGGER FOLLOW-UPS</span>
+          <span>CTRL + ENTER TO SUBMIT</span>
+        </footer>
+      </section>
+    </main>
+
+    <!-- ==================== VIEW 3: 03 / SCORECARD ==================== -->
+    <main id="view-scorecard" class="scorecard-workspace is-hidden">
+      <section class="scorecard-hero">
+        <div class="scorecard-hero-inner">
+          <div>
+            <p class="eyebrow">03 SESSION COMPLETE</p>
+            <h1 class="scorecard-title" id="scorecard-role">Interview Scorecard</h1>
+            <p class="scorecard-meta" id="scorecard-meta"></p>
+          </div>
+          <div class="scorecard-actions">
+            <div class="overall-box">
+              <span class="deck-label">OVERALL AVG</span>
+              <div class="overall-value" id="overall-score">0.00 / 5.0</div>
+            </div>
+            <a id="download-report-btn" class="secondary-btn" href="#" download="parley-scorecard.md">
+              Download .md
+            </a>
+            <button type="button" class="primary-btn compact-btn" id="scorecard-new-btn">
+              New Session &rarr;
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section class="scorecard-body">
+        <div class="turns-breakdown" id="turns-breakdown"></div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/static/app.js"></script>
 </body>
 </html>
