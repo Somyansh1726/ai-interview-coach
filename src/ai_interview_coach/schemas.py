@@ -1,16 +1,8 @@
 from typing import Literal
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, computed_field
 
 
-InterviewRound = Literal["technical", "behavioral", "recruiter"]
-
-
-class ResumeSummary(BaseModel):
-    candidate_name: str = Field(default="Candidate")
-    skills: list[str] = Field(default_factory=list)
-    projects: list[str] = Field(default_factory=list)
-    experience_highlights: list[str] = Field(default_factory=list)
-    raw_text_length: int = Field(ge=0, default=0)
+InterviewRound = Literal["technical", "behavioral", "system_design"]
 
 
 class GapAnalysis(BaseModel):
@@ -27,6 +19,7 @@ class AnswerEvaluation(BaseModel):
     improvements: list[str] = Field(default_factory=list)
     stronger_answer_example: str = Field(default="")
 
+    @computed_field
     @property
     def average_score(self) -> float:
         return round(
@@ -48,9 +41,12 @@ class InterviewSessionState(BaseModel):
     session_id: str
     round_type: InterviewRound = "technical"
     target_role: str = "Software / AI Engineer"
-    resume_text: str
+    resume_text: str = ""
     job_description: str = ""
     gap_analysis: GapAnalysis = Field(default_factory=GapAnalysis)
     turns: list[InterviewTurn] = Field(default_factory=list)
     max_questions: int = Field(ge=1, le=12, default=6)
+    pace: int = Field(ge=1, le=5, default=1)
+    stress: int = Field(ge=1, le=5, default=3)
     completed: bool = False
+    

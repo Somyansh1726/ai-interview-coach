@@ -2,6 +2,7 @@ import re
 from pathlib import Path
 
 from pypdf import PdfReader
+from pypdf.errors import FileNotDecryptedError, PyPdfError
 
 SUPPORTED_EXTENSIONS = {".pdf", ".txt", ".md"}
 MAX_RESUME_CHARS = 8000
@@ -10,10 +11,10 @@ COMMON_TECH_SKILLS = {
     "python", "javascript", "typescript", "react", "nextjs", "node",
     "fastapi", "django", "flask", "sql", "postgresql", "mongodb", "redis",
     "docker", "kubernetes", "aws", "gcp", "azure", "git", "github",
-    "linux", "rest", "graphql", "pytest", "ci/cd", "machine learning",
-    "deep learning", "nlp", "llm", "rag", "langchain", "crewai", "mcp",
-    "ollama", "pydantic", "figma", "ui/ux", "html", "css", "tailwind",
-    "java", "c++", "go", "erp", "system design",
+    "linux", "rest api", "restful", "graphql", "pytest", "ci/cd",
+    "machine learning", "deep learning", "nlp", "llm", "rag", "langchain",
+    "crewai", "mcp", "ollama", "pydantic", "figma", "ui/ux", "html", "css",
+    "tailwind", "java", "c++", "golang", "erp", "system design",
 }
 
 
@@ -41,11 +42,22 @@ def extract_resume_text(file_path: Path, max_chars: int = MAX_RESUME_CHARS) -> s
         )
 
     if suffix == ".pdf":
-        reader = PdfReader(str(file_path))
-        pages = [(page.extract_text() or "") for page in reader.pages]
-        raw_text = "\n\n".join(pages)
+        try:
+            reader = PdfReader(str(file_path))
+            pages = [(page.extract_text() or "") for page in reader.pages]
+            raw_text = "\n\n".join(pages)
+        except FileNotDecryptedError as exc:
+            raise ValueError(
+                "This PDF is password-protected. Export an unlocked PDF or upload a .txt file."
+            ) from exc
+        except PyPdfError as exc:
+            raise ValueError(f"Could not read PDF file: {exc}") from exc
     else:
-        raw_text = file_path.read_text(encoding="utf-8")
+        raw_bytes = file_path.read_bytes()
+        try:
+            raw_text = raw_bytes.decode("utf-8")
+        except UnicodeDecodeError:
+            raw_text = raw_bytes.decode("cp1252", errors="replace")
 
     normalized = normalize_text(raw_text, max_chars=max_chars)
     if not normalized:
